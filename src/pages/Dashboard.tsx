@@ -43,12 +43,20 @@ const Dashboard: React.FC = () => {
     setLoading(true);
     setError(false);
     try {
-      const [stats, pgDetails, tenantsList, maintList] = await Promise.all([
+      // allSettled: one flaky call must not blank the whole dashboard.
+      const [statsR, pgR, tenantsR, maintR] = await Promise.allSettled([
         getDashboard(),
         getMyPG(),
         getTenants(),
         getMaintenanceRequests()
       ]);
+      if (statsR.status === 'rejected' && pgR.status === 'rejected') {
+        throw statsR.reason;
+      }
+      const stats = statsR.status === 'fulfilled' ? statsR.value : null;
+      const pgDetails = pgR.status === 'fulfilled' ? pgR.value : null;
+      const tenantsList = tenantsR.status === 'fulfilled' ? tenantsR.value : [];
+      const maintList = maintR.status === 'fulfilled' ? maintR.value : [];
       setData(stats);
       setPg(pgDetails);
       setTenants(tenantsList);
