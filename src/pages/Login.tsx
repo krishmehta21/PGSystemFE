@@ -10,15 +10,15 @@ const Login: React.FC = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent, credentials?: { email: string; password: string }) => {
     e.preventDefault();
     setError('');
     setLoading(true);
 
     try {
       const response = await client.post<{ access_token: string; pg_id: string | null; role: string }>('/api/v1/auth/login', {
-        email,
-        password,
+        email: credentials?.email ?? email,
+        password: credentials?.password ?? password,
       });
       
       localStorage.setItem('pg_token', response.access_token);
@@ -129,13 +129,11 @@ const Login: React.FC = () => {
             type="button"
             onClick={(e) => {
               e.preventDefault();
-              setEmail('demo@rentflow.in');
-              setPassword('Demo@1234');
-              // Using a slight delay to ensure state updates before form submission
-              setTimeout(() => {
-                const formEvent = { preventDefault: () => {} } as React.FormEvent;
-                handleLogin(formEvent);
-              }, 100);
+              const demoCredentials = { email: 'demo@rentflow.in', password: 'Demo@1234' };
+              setEmail(demoCredentials.email);
+              setPassword(demoCredentials.password);
+              const formEvent = { preventDefault: () => {} } as React.FormEvent;
+              handleLogin(formEvent, demoCredentials);
             }}
             disabled={loading}
             className="w-full mt-4 flex items-center justify-center px-4 py-2 border border-main-border rounded-md shadow-sm text-sm font-medium text-main-text bg-white hover:bg-main-bg focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent transition-colors"
