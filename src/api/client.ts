@@ -3,7 +3,8 @@ const TOKEN_KEY = "pg_token";
 
 async function request<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  isRetry = false
 ): Promise<T> {
   const token = localStorage.getItem(TOKEN_KEY);
   const headers = new Headers(options.headers);
@@ -23,7 +24,8 @@ async function request<T>(
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 12000);
+  // The backend can be slow to wake; 12s was too tight on mobile networks.
+  const timeoutId = setTimeout(() => controller.abort(), 30000);
 
   let response;
   try {
@@ -42,6 +44,13 @@ async function request<T>(
   }
 
   if (response.status === 401 && !path.includes("/auth/")) {
+    // A single 401 can be a transient backend/database hiccup right after
+    // sign-in. Retry safe (GET) requests once before ending the session.
+    const method = (options.method || "GET").toUpperCase();
+    if (!isRetry && method === "GET") {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      return request<T>(path, options, true);
+    }
     localStorage.clear();
     window.location.href = "/login";
     return {} as T;
