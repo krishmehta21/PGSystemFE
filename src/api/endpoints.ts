@@ -17,7 +17,19 @@ import type {
   User,
 } from "./types";
 
-export const getMe = () => client.get<User>("/api/v1/auth/me");
+// Dedupe identical in-flight GETs: on dashboard load, PGGuard, Layout and
+// Dashboard all request the same data at once, and each extra call queues
+// behind the slow backend.
+const inFlight = new Map<string, Promise<unknown>>();
+function dedupedGet<T>(path: string): Promise<T> {
+  const existing = inFlight.get(path);
+  if (existing) return existing as Promise<T>;
+  const promise = client.get<T>(path).finally(() => inFlight.delete(path));
+  inFlight.set(path, promise);
+  return promise;
+}
+
+export const getMe = () => dedupedGet<User>("/api/v1/auth/me");
 
 export const getDashboard = () =>
   client.get<DashboardStats>("/api/v1/dashboard");
@@ -71,7 +83,7 @@ export const settleMoveOut = (
 
 
 
-export const getMyPG = () => client.get<PG>("/api/v1/pgs/me");
+export const getMyPG = () => dedupedGet<PG>("/api/v1/pgs/me");
 
 interface ActivateRequest {
   activation_code: string;
