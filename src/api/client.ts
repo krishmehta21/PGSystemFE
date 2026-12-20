@@ -44,16 +44,18 @@ async function request<T>(
   }
 
   if (response.status === 401 && !path.includes("/auth/")) {
-    // A single 401 can be a transient backend/database hiccup right after
-    // sign-in. Retry safe (GET) requests once before ending the session.
+    // A 401 here can be a transient backend/database hiccup right after
+    // sign-in (observed on real phones: demo sign-in bouncing back to
+    // login). Retry safe (GET) requests, and never wipe the session from
+    // a background call — surface the error to the page instead. The
+    // user can still log out manually; a truly expired token will keep
+    // failing visibly rather than silently bouncing.
     const method = (options.method || "GET").toUpperCase();
     if (!isRetry && method === "GET") {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await new Promise((resolve) => setTimeout(resolve, 1500));
       return request<T>(path, options, true);
     }
-    localStorage.clear();
-    window.location.href = "/login";
-    return {} as T;
+    throw { status: 401, message: "Session check failed — please retry." };
   }
 
   if (!response.ok) {
